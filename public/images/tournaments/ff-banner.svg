@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 600" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1600" y2="600" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#09090B"/>
+      <stop offset="50%" stop-color="#3F0D12"/>
+      <stop offset="100%" stop-color="#09090B"/>
+    </linearGradient>
+  </defs>
+  <rect width="1600" height="600" fill="url(#bg)"/>
+  <g stroke="#FFFFFF" stroke-opacity="0.06">
+    <path d="M0 150H1600M0 300H1600M0 450H1600M320 0V600M640 0V600M960 0V600M1280 0V600"/>
+  </g>
+  <path d="M1120 0H1420L1200 600H900L1120 0Z" fill="#EF4444" fill-opacity="0.14"/>
+  <text x="90" y="255" fill="#F87171" font-family="sans-serif" font-size="24" font-weight="700" letter-spacing="8">OFFICIAL CLAN EVENT</text>
+  <text x="90" y="340" fill="#FFFFFF" font-family="sans-serif" font-size="76" font-weight="800">FREE FIRE CHAMPIONSHIP</text>
+  <text x="90" y="395" fill="#D4D4D8" font-family="sans-serif" font-size="24" letter-spacing="3">BOOYAH OR NOTHING • ITEC ESPORTS CLUB</text>
+</svg>

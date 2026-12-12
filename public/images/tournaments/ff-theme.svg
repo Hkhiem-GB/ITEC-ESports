@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 675" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1200" y2="675" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#140707"/>
+      <stop offset="50%" stop-color="#2D0A0A"/>
+      <stop offset="100%" stop-color="#09090B"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="675" fill="url(#bg)"/>
+  <g stroke="#EF4444" stroke-opacity="0.12" stroke-width="1">
+    <path d="M0 135H1200M0 270H1200M0 405H1200M0 540H1200M240 0V675M480 0V675M720 0V675M960 0V675"/>
+  </g>
+  <path d="M880 0L1200 0L1000 675L680 675Z" fill="#EF4444" fill-opacity="0.08"/>
+  <circle cx="930" cy="338" r="170" fill="#EF4444" fill-opacity="0.12" stroke="#EF4444" stroke-opacity="0.35" stroke-width="2"/>
+  <text x="72" y="290" fill="#EF4444" font-family="sans-serif" font-size="22" font-weight="700" letter-spacing="6">ITEC ESPORTS TOURNAMENT</text>
+  <text x="72" y="365" fill="#FAFAFA" font-family="sans-serif" font-size="64" font-weight="800">GARENA FREE FIRE</text>
+  <text x="72" y="418" fill="#FBBF24" font-family="sans-serif" font-size="26" font-weight="600" letter-spacing="4">SURVIVAL &amp; CLASH SQUAD SERIES</text>
+</svg>
