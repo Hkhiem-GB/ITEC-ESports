@@ -5,6 +5,8 @@ import Image from 'next/image'
 import { GAME_OPTIONS, TOURNAMENT_MODES } from '@/lib/constants'
 import CustomSelect, { type SelectOption } from '@/components/ui/CustomSelect'
 import { useToast } from '@/components/ui/ToastProvider'
+import VideoEmbedPlayer from '@/components/ui/VideoEmbedPlayer'
+import { parseVideoSource } from '@/lib/video'
 import { TournamentStatusBadge } from './StatusBadge'
 import type { GameName, TournamentDTO, TournamentMode, TournamentStatus } from '@/lib/types'
 
@@ -478,21 +480,83 @@ export default function TournamentFormModal({
                                 </div>
 
                                 {/* Link Video ngay dưới preview ảnh */}
-                                <div className="pt-1">
-                                    <label
-                                        className="block text-sm font-medium mb-1.5"
-                                        style={{ color: 'var(--text-secondary)' }}
-                                    >
-                                        Link Video (tùy chọn)
-                                    </label>
-                                    <input
-                                        type="text"
-                                        value={videoUrl}
-                                        onChange={(e) => setVideoUrl(e.target.value)}
-                                        placeholder="Dán, nhập đường dẫn hoặc tải lên file MP4"
-                                        className={inputClass}
-                                        style={inputStyle}
-                                    />
+                                <div className="pt-1 space-y-3">
+                                    <div>
+                                        <label
+                                            className="block text-sm font-medium mb-1.5"
+                                            style={{ color: 'var(--text-secondary)' }}
+                                        >
+                                            Link Video (tùy chọn)
+                                        </label>
+                                        <input
+                                            type="text"
+                                            value={videoUrl}
+                                            onChange={(e) => setVideoUrl(e.target.value)}
+                                            placeholder="Dán link YouTube (watch, live, shorts) hoặc URL file MP4"
+                                            className={inputClass}
+                                            style={inputStyle}
+                                        />
+                                    </div>
+
+                                    {/* Preview video */}
+                                    <div>
+                                        <div className="flex items-center justify-between mb-1.5">
+                                            <span
+                                                className="text-xs font-medium"
+                                                style={{ color: 'var(--text-muted)' }}
+                                            >
+                                                Preview video
+                                            </span>
+                                            {videoUrl.trim() && (() => {
+                                                const parsed = parseVideoSource(videoUrl)
+                                                if (!parsed) return null
+                                                return (
+                                                    <span
+                                                        className="text-[10px] font-display font-bold uppercase px-2 py-0.5 rounded"
+                                                        style={{
+                                                            backgroundColor:
+                                                                parsed.kind === 'youtube'
+                                                                    ? 'rgba(239, 68, 68, 0.14)'
+                                                                    : 'rgba(34, 197, 94, 0.14)',
+                                                            color:
+                                                                parsed.kind === 'youtube'
+                                                                    ? 'var(--red)'
+                                                                    : '#22C55E',
+                                                        }}
+                                                    >
+                                                        {parsed.kind === 'youtube'
+                                                            ? 'YouTube Embed'
+                                                            : 'Video trực tiếp'}
+                                                    </span>
+                                                )
+                                            })()}
+                                        </div>
+                                        <div
+                                            className="relative aspect-[16/9] w-full rounded-lg overflow-hidden flex items-center justify-center"
+                                            style={{
+                                                backgroundColor: 'var(--bg-primary)',
+                                                border: '1px solid var(--border-hover)',
+                                            }}
+                                        >
+                                            {videoUrl.trim() ? (
+                                                <VideoEmbedPlayer
+                                                    url={videoUrl}
+                                                    title={title.trim() || 'Preview video giải đấu'}
+                                                    compact
+                                                />
+                                            ) : (
+                                                <div className="text-center px-4">
+                                                    <div className="text-2xl mb-1">🎬</div>
+                                                    <p
+                                                        className="text-xs"
+                                                        style={{ color: 'var(--text-muted)' }}
+                                                    >
+                                                        Chưa có link video. Dán link YouTube hoặc MP4 để xem trước.
+                                                    </p>
+                                                </div>
+                                            )}
+                                        </div>
+                                    </div>
                                 </div>
                             </div>
                         </div>

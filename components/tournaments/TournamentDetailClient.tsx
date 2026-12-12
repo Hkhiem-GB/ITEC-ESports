@@ -20,6 +20,7 @@ import { downloadTotalLeaderboardPoster } from '@/lib/leaderboard-poster'
 import { useToast } from '@/components/ui/ToastProvider'
 import EsportsBackdrop from '@/components/ui/EsportsBackdrop'
 import BackButton from '@/components/ui/BackButton'
+import VideoEmbedPlayer from '@/components/ui/VideoEmbedPlayer'
 import type {
     ClashLeaderboardRow,
     MatchDTO,
@@ -35,23 +36,6 @@ interface TournamentDetailClientProps {
     initialSurvivalLeaderboard: SurvivalLeaderboardRow[]
     initialClashLeaderboard: ClashLeaderboardRow[]
     initialMvpLeaderboard: MvpLeaderboardRow[]
-}
-
-function toYoutubeEmbed(url: string): string | null {
-    try {
-        const parsed = new URL(url)
-        if (parsed.hostname.includes('youtu.be')) {
-            const id = parsed.pathname.slice(1)
-            return id ? `https://www.youtube.com/embed/${id}` : null
-        }
-        if (parsed.hostname.includes('youtube.com')) {
-            const id = parsed.searchParams.get('v')
-            return id ? `https://www.youtube.com/embed/${id}` : null
-        }
-    } catch {
-        return null
-    }
-    return null
 }
 
 export default function TournamentDetailClient({
@@ -158,8 +142,8 @@ export default function TournamentDetailClient({
         }
     }
 
-    const youtubeEmbed = tournament.videoUrl ? toYoutubeEmbed(tournament.videoUrl) : null
-    const hasVideo = Boolean(tournament.videoUrl?.trim())
+    const videoUrl = tournament.videoUrl?.trim() || ''
+    const hasVideo = Boolean(videoUrl)
 
     return (
         <div className="relative overflow-hidden pt-24 pb-20 min-h-screen" style={{ backgroundColor: 'var(--bg-primary)' }}>
@@ -301,16 +285,7 @@ export default function TournamentDetailClient({
                         style={{ background: 'var(--card-surface)', border: '1px solid var(--card-border)' }}
                     >
                         {mediaTab === 'video' && hasVideo ? (
-                            youtubeEmbed ? (
-                                <iframe
-                                    src={youtubeEmbed}
-                                    title={tournament.title}
-                                    className="w-full h-full"
-                                    allowFullScreen
-                                />
-                            ) : (
-                                <video src={tournament.videoUrl} controls className="w-full h-full object-cover" />
-                            )
+                            <VideoEmbedPlayer url={videoUrl} title={tournament.title} />
                         ) : (
                             <img
                                 src={tournament.themeImage || tournament.bannerImage || '/images/tournaments/ff-banner.svg'}
