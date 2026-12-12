@@ -74,40 +74,13 @@ Nền tảng web quản lý sự kiện, giải đấu, trận đấu và bảng
 npm install
 ```
 
-### 2. Cấu hình biến môi trường
-
-Sao chép file [.env.example](.env.example) thành `.env.local` và điền đầy đủ thông tin:
-
-```env
-# MongoDB Connection String (Local hoặc MongoDB Atlas)
-MONGODB_URI=mongodb+srv://<user>:<password>@<cluster>/<db_name>?retryWrites=true&w=majority
-
-# NextAuth v5 Secret (tạo bằng: npx auth secret hoặc openssl rand -base64 32)
-AUTH_SECRET=replace-with-a-long-random-secret
-
-# Google OAuth Credentials (https://console.cloud.google.com/apis/credentials)
-# Authorized redirect URIs:
-#   - Local:      http://localhost:3000/api/auth/callback/google
-#   - Production: https://itec-esports.vercel.app/api/auth/callback/google
-AUTH_GOOGLE_ID=your-google-client-id.apps.googleusercontent.com
-AUTH_GOOGLE_SECRET=your-google-client-secret
-
-# Danh sách email tự động gán quyền Admin khi đăng nhập Google (ngăn cách dấu phẩy)
-ADMIN_EMAILS=admin@example.com
-
-# ImgBB API Key dùng để upload ảnh giải đấu (lấy tại https://api.imgbb.com/)
-IMGBB_API_KEY=your-imgbb-api-key
-```
-
-### 3. Chạy môi trường phát triển
+### 2. Chạy môi trường phát triển
 
 ```bash
 npm run dev
 ```
 
-Mở trình duyệt tại [http://localhost:3000](http://localhost:3000).
-
-### 4. Các lệnh kiểm tra & build production
+### 3. Các lệnh kiểm tra & build production
 
 ```bash
 # Kiểm tra TypeScript
