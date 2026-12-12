@@ -3,6 +3,7 @@ import { getSessionUser } from '@/lib/auth-helpers'
 import { connectDB, isDatabaseConfigured } from '@/lib/mongodb'
 import { UserModel } from '@/models/User'
 import { serializeUser } from '@/lib/serializers'
+import { sortUsersAdminFirst } from '@/lib/user-utils'
 import { getAllTournamentsData } from '@/lib/tournament-queries'
 import ManageDashboardClient from '@/components/manage/ManageDashboardClient'
 import EsportsBackdrop from '@/components/ui/EsportsBackdrop'
@@ -49,7 +50,7 @@ export default async function ManagePage() {
         try {
             await connectDB()
             const rawUsers = await UserModel.find().sort({ createdAt: -1 }).lean()
-            users = rawUsers.map(serializeUser)
+            users = sortUsersAdminFirst(rawUsers.map(serializeUser))
         } catch (error) {
             console.error('[ManagePage users]', error)
         }

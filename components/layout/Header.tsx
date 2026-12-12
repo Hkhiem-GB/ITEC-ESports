@@ -62,6 +62,8 @@ export default function Header({ googleEnabled = true }: { googleEnabled?: boole
     const [mobileOpen, setMobileOpen] = useState(false)
     const [accountMenuOpen, setAccountMenuOpen] = useState(false)
     const [mobileAccountOpen, setMobileAccountOpen] = useState(false)
+    const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false)
+    const [loggingOut, setLoggingOut] = useState(false)
     const accountMenuRef = useRef<HTMLDivElement>(null)
 
     const userRole = (session?.user?.role || 'user') as UserRole
@@ -74,6 +76,15 @@ export default function Header({ googleEnabled = true }: { googleEnabled?: boole
         window.addEventListener('resize', onResize)
         return () => window.removeEventListener('resize', onResize)
     }, [])
+
+    useEffect(() => {
+        if (!logoutConfirmOpen || loggingOut) return
+        const onEsc = (e: KeyboardEvent) => {
+            if (e.key === 'Escape') setLogoutConfirmOpen(false)
+        }
+        document.addEventListener('keydown', onEsc)
+        return () => document.removeEventListener('keydown', onEsc)
+    }, [logoutConfirmOpen, loggingOut])
 
     useEffect(() => {
         if (!accountMenuOpen) return
@@ -318,7 +329,7 @@ export default function Header({ googleEnabled = true }: { googleEnabled?: boole
                                                 role="menuitem"
                                                 onClick={() => {
                                                     setAccountMenuOpen(false)
-                                                    void signOut()
+                                                    setLogoutConfirmOpen(true)
                                                 }}
                                                 className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-left text-xs font-display font-bold uppercase tracking-wider cursor-pointer transition-colors hover:bg-[var(--red-glow)]"
                                                 style={{ color: 'var(--red)' }}
@@ -455,7 +466,7 @@ export default function Header({ googleEnabled = true }: { googleEnabled?: boole
                                             onClick={() => {
                                                 setMobileAccountOpen(false)
                                                 setMobileOpen(false)
-                                                void signOut()
+                                                setLogoutConfirmOpen(true)
                                             }}
                                             className="w-full py-2.5 px-3 rounded-lg font-display font-bold text-xs uppercase tracking-wider text-center cursor-pointer"
                                             style={{ backgroundColor: 'var(--red-glow)', color: 'var(--red)' }}
@@ -479,6 +490,61 @@ export default function Header({ googleEnabled = true }: { googleEnabled?: boole
                     </div>
                 </nav>
             </div>
+
+            {/* Modal xác nhận đăng xuất */}
+            {logoutConfirmOpen && (
+                <div
+                    className="fixed inset-0 z-[70] flex items-center justify-center p-4 backdrop-blur-sm"
+                    style={{ background: 'var(--modal-overlay)' }}
+                    onClick={() => !loggingOut && setLogoutConfirmOpen(false)}
+                >
+                    <div
+                        role="dialog"
+                        aria-modal="true"
+                        aria-labelledby="logout-confirm-title"
+                        className="w-full max-w-sm rounded-xl p-6 shadow-2xl text-center"
+                        style={{
+                            background: 'var(--modal-surface)',
+                            border: '1px solid var(--card-border)',
+                            boxShadow: '0 24px 60px rgba(0, 0, 0, 0.55), 0 0 28px var(--red-glow)',
+                        }}
+                        onClick={(e) => e.stopPropagation()}
+                    >
+                        <h3
+                            id="logout-confirm-title"
+                            className="font-display font-bold text-xl uppercase mb-2"
+                            style={{ color: 'var(--text-primary)' }}
+                        >
+                            Xác nhận đăng xuất?
+                        </h3>
+                        <p className="text-sm mb-6" style={{ color: 'var(--text-secondary)' }}>
+                            Bạn có chắc muốn đăng xuất khỏi tài khoản{' '}
+                            <strong>{session?.user?.name || session?.user?.email}</strong>?
+                        </p>
+                        <div className="flex items-center justify-center gap-3">
+                            <button
+                                type="button"
+                                disabled={loggingOut}
+                                onClick={() => setLogoutConfirmOpen(false)}
+                                className="btn-outline py-2 px-5 text-sm"
+                            >
+                                Hủy
+                            </button>
+                            <button
+                                type="button"
+                                disabled={loggingOut}
+                                onClick={() => {
+                                    setLoggingOut(true)
+                                    void signOut()
+                                }}
+                                className="btn-primary py-2 px-5 text-sm"
+                            >
+                                {loggingOut ? 'Đang thoát...' : 'Đăng xuất'}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
         </>
     )
 }

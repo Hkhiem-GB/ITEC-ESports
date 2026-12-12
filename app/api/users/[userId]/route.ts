@@ -53,3 +53,42 @@ export async function PATCH(
         )
     }
 }
+
+export async function DELETE(
+    _req: Request,
+    context: { params: Promise<{ userId: string }> }
+) {
+    const authResult = await requireRole(['admin'])
+    if ('error' in authResult) {
+        return NextResponse.json({ error: authResult.error }, { status: authResult.status })
+    }
+
+    const { userId } = await context.params
+    if (!mongoose.isValidObjectId(userId)) {
+        return NextResponse.json({ error: 'ID người dùng không hợp lệ.' }, { status: 400 })
+    }
+
+    try {
+        await connectDB()
+        const target = await UserModel.findById(userId)
+        if (!target) {
+            return NextResponse.json({ error: 'Không tìm thấy thành viên.' }, { status: 404 })
+        }
+
+        if (target._id.toString() === authResult.user.id) {
+            return NextResponse.json(
+                { error: 'Không thể tự xóa tài khoản Admin của chính mình.' },
+                { status: 400 }
+            )
+        }
+
+        await UserModel.findByIdAndDelete(userId)
+        return NextResponse.json({ deleted: true })
+    } catch (error) {
+        console.error('[DELETE /api/users/[userId]]', error)
+        return NextResponse.json(
+            { error: 'Lỗi khi xóa thành viên.' },
+            { status: 500 }
+        )
+    }
+}

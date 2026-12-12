@@ -248,13 +248,6 @@ export default function TournamentDetailClient({
                             >
                                 👥 Chỉnh sửa DS tuyển thủ ({tournament.roster.length})
                             </button>
-                            <button
-                                type="button"
-                                onClick={() => setCreateMatchOpen(true)}
-                                className="btn-primary py-2 px-4 text-xs"
-                            >
-                                + Tạo trận đấu
-                            </button>
                             {isAdmin && (
                                 <button
                                     type="button"

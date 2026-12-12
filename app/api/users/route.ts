@@ -3,6 +3,7 @@ import { connectDB, isDatabaseConfigured } from '@/lib/mongodb'
 import { UserModel } from '@/models/User'
 import { requireRole } from '@/lib/auth-helpers'
 import { serializeUser } from '@/lib/serializers'
+import { sortUsersAdminFirst } from '@/lib/user-utils'
 
 export const dynamic = 'force-dynamic'
 
@@ -20,7 +21,7 @@ export async function GET() {
         await connectDB()
         const users = await UserModel.find().sort({ createdAt: -1 }).lean()
         return NextResponse.json({
-            users: users.map(serializeUser),
+            users: sortUsersAdminFirst(users.map(serializeUser)),
             dbConfigured: true,
         })
     } catch (error) {
