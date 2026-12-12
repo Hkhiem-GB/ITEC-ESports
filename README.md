@@ -2,6 +2,8 @@
 
 Nền tảng web quản lý sự kiện, giải đấu, trận đấu và bảng xếp hạng trực tuyến của **Câu Lạc Bộ Thể Thao Điện Tử ITEC** (Trường Đại học Công nghệ Thông tin và Truyền thông Thái Nguyên).
 
+**Trang web chính thức:** [https://itec-esports.vercel.app/](https://itec-esports.vercel.app/)
+
 ---
 
 ## Tính năng chính
@@ -84,7 +86,9 @@ MONGODB_URI=mongodb+srv://<user>:<password>@<cluster>/<db_name>?retryWrites=true
 AUTH_SECRET=replace-with-a-long-random-secret
 
 # Google OAuth Credentials (https://console.cloud.google.com/apis/credentials)
-# Authorized redirect URI: http://localhost:3000/api/auth/callback/google
+# Authorized redirect URIs:
+#   - Local:      http://localhost:3000/api/auth/callback/google
+#   - Production: https://itec-esports.vercel.app/api/auth/callback/google
 AUTH_GOOGLE_ID=your-google-client-id.apps.googleusercontent.com
 AUTH_GOOGLE_SECRET=your-google-client-secret
 
@@ -116,3 +120,13 @@ npm run lint
 npm run build
 npm run start
 ```
+
+---
+
+## Triển khai trên Vercel ([https://itec-esports.vercel.app/](https://itec-esports.vercel.app/))
+
+1. **Environment Variables (Vercel Project Settings):** Thêm đủ `MONGODB_URI`, `AUTH_SECRET`, `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET`, `ADMIN_EMAILS`, `IMGBB_API_KEY`.
+2. **Google Cloud Console (OAuth 2.0 Client):**
+   - **Authorized JavaScript origins:** thêm `https://itec-esports.vercel.app`
+   - **Authorized redirect URIs:** thêm `https://itec-esports.vercel.app/api/auth/callback/google`
+3. **MongoDB Atlas (Network Access):** Cho phép IP Vercel (`0.0.0.0/0` hoặc cấu hình kết nối serverless phù hợp).

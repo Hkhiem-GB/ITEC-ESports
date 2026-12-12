@@ -21,6 +21,7 @@ const inter = Inter({
 })
 
 export const metadata: Metadata = {
+    metadataBase: new URL('https://itec-esports.vercel.app'),
     title: {
         default: 'ITEC ESports — Sự Kiện & Giải Đấu Thể Thao Điện Tử',
         template: '%s | ITEC ESports',
@@ -31,6 +32,8 @@ export const metadata: Metadata = {
     openGraph: {
         title: 'ITEC ESports — Sự Kiện & Giải Đấu',
         description: 'Theo dõi giải đấu, tỷ số trực tiếp và bảng xếp hạng thời gian thực.',
+        url: 'https://itec-esports.vercel.app',
+        siteName: 'ITEC ESports',
         type: 'website',
         locale: 'vi_VN',
     },

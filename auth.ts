@@ -21,6 +21,7 @@ export function isGoogleAuthConfigured(): boolean {
 }
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
+    trustHost: true,
     secret: process.env.AUTH_SECRET || 'itec-esports-dev-secret-please-set-auth-secret',
     session: { strategy: 'jwt' },
     providers: [
