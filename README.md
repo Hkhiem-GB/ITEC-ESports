@@ -13,7 +13,7 @@ Nền tảng web quản lý sự kiện, giải đấu, trận đấu và bảng
   - Hỗ trợ bộ môn **Garena Free Fire VN** (chế độ **Sinh tồn** & **Tử chiến**) và mở rộng **Liên Quân Mobile**.
   - Sắp xếp giải đấu mới nhất lên trước, lọc theo trạng thái (`Đang diễn ra`, `Sắp diễn ra`, `Đã xong`), bộ môn và từ khóa tìm kiếm.
   - Upload trực tiếp ảnh Theme / Banner giải đấu lên nền tảng hỗ trợ, kèm xem trước.
-- **Quản lý trận đấu & tính điểm trực tiếp (`/tournaments/[id]`)**
+- **Quản lý trận đấu & tính điểm trực tiếp**
   - **Chế độ Sinh tồn:** 5 bản đồ (`Đảo Quân Sự`, `Đảo Sa Mạc`, `Đảo Bình Minh`, `Đảo Thế Kỷ`, `Đảo Thiên Đường`), import danh sách team/tuyển thủ từ Excel (`.xlsx/.xls/.csv`), chỉnh sửa trực tiếp tên đội & thành viên, chọn Top 1–12 chống trùng giữa các đội, tự động quy đổi điểm hạng (`Top 1 = 12đ` → `Top 11–12 = 0đ`) cộng điểm kill.
   - **Chế độ Tử chiến / Đối kháng:** Tùy chọn Best of (`BO1`, `BO3`, `BO5`, `BO7`...), nhập danh sách tuyển thủ cho Đội A & Đội B, cập nhật tỷ số `+ / -` và số kill từng tuyển thủ.
   - Đồng bộ trạng thái giải đấu ↔ trận đấu (`Sắp diễn ra`, `Đang diễn ra`, `Đã diễn ra`), ẩn nút cập nhật khi trận chưa bắt đầu.
