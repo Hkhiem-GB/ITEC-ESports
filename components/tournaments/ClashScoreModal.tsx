@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import CustomSelect, { type SelectOption } from '@/components/ui/CustomSelect'
 import { useToast } from '@/components/ui/ToastProvider'
+import { getClashTeamDisplayName, getMatchDisplayName } from '@/lib/match-utils'
 import type { MatchDTO, MatchStatus, RosterTeam, SurvivalMemberScore } from '@/lib/types'
 
 const SCORE_STATUS_OPTIONS: Array<SelectOption<MatchStatus>> = [
@@ -10,10 +11,26 @@ const SCORE_STATUS_OPTIONS: Array<SelectOption<MatchStatus>> = [
     { value: 'completed', label: 'Đã diễn ra', dotColor: '#71717A' },
 ]
 
+export interface ClashScoreSavePayload {
+    scoreA: number
+    scoreB: number
+    status: MatchStatus
+    membersA: SurvivalMemberScore[]
+    membersB: SurvivalMemberScore[]
+}
+
 interface ClashScoreModalProps {
     open: boolean
     match: MatchDTO
     roster?: RosterTeam[]
+    customTitle?: string
+    customSubtitle?: string
+    initialScoreA?: number
+    initialScoreB?: number
+    initialStatus?: MatchStatus
+    initialMembersA?: SurvivalMemberScore[]
+    initialMembersB?: SurvivalMemberScore[]
+    onSaveCustom?: (payload: ClashScoreSavePayload) => Promise<void>
     onClose: () => void
     onUpdated: () => void
 }
@@ -40,22 +57,33 @@ export default function ClashScoreModal({
     open,
     match,
     roster = [],
+    customTitle,
+    customSubtitle,
+    initialScoreA,
+    initialScoreB,
+    initialStatus,
+    initialMembersA,
+    initialMembersB,
+    onSaveCustom,
     onClose,
     onUpdated,
 }: ClashScoreModalProps) {
     const toast = useToast()
-    const [scoreA, setScoreA] = useState<number>(Math.max(0, match.scoreA ?? 0))
-    const [scoreB, setScoreB] = useState<number>(Math.max(0, match.scoreB ?? 0))
+    const teamAName = getClashTeamDisplayName(match.teamA)
+    const teamBName = getClashTeamDisplayName(match.teamB)
+    const [scoreA, setScoreA] = useState<number>(Math.max(0, initialScoreA ?? match.scoreA ?? 0))
+    const [scoreB, setScoreB] = useState<number>(Math.max(0, initialScoreB ?? match.scoreB ?? 0))
     const [membersA, setMembersA] = useState<SurvivalMemberScore[]>(() =>
-        resolveInitialMembers(match.membersA, match.teamA, roster)
+        resolveInitialMembers(initialMembersA ?? match.membersA, match.teamA, roster)
     )
     const [membersB, setMembersB] = useState<SurvivalMemberScore[]>(() =>
-        resolveInitialMembers(match.membersB, match.teamB, roster)
+        resolveInitialMembers(initialMembersB ?? match.membersB, match.teamB, roster)
     )
     const [newMemberA, setNewMemberA] = useState('')
     const [newMemberB, setNewMemberB] = useState('')
+    const resolvedStatus = initialStatus ?? match.status
     const [status, setStatus] = useState<MatchStatus>(
-        match.status === 'upcoming' ? 'ongoing' : match.status
+        resolvedStatus === 'upcoming' ? 'ongoing' : resolvedStatus
     )
     const [confirmOpen, setConfirmOpen] = useState(false)
     const [saving, setSaving] = useState(false)
@@ -91,6 +119,19 @@ export default function ClashScoreModal({
         setError('')
         const { nextMembersA, nextMembersB } = commitPendingDraftPlayers()
         try {
+            if (onSaveCustom) {
+                await onSaveCustom({
+                    scoreA: Math.max(0, scoreA),
+                    scoreB: Math.max(0, scoreB),
+                    status,
+                    membersA: nextMembersA,
+                    membersB: nextMembersB,
+                })
+                setConfirmOpen(false)
+                onUpdated()
+                return
+            }
+
             const res = await fetch(`/api/matches/${match._id}`, {
                 method: 'PATCH',
                 headers: { 'Content-Type': 'application/json' },
@@ -114,12 +155,13 @@ export default function ClashScoreModal({
             setConfirmOpen(false)
             toast.success(
                 'Đã cập nhật tỷ số',
-                `${match.teamA} ${scoreA} — ${scoreB} ${match.teamB}`
+                `${teamAName} ${scoreA} — ${scoreB} ${teamBName}`
             )
             onUpdated()
-        } catch {
-            setError('Lỗi kết nối máy chủ.')
-            toast.error('Lỗi hệ thống', 'Không thể kết nối máy chủ.')
+        } catch (err) {
+            const msg = err instanceof Error && err.message ? err.message : 'Lỗi kết nối máy chủ.'
+            setError(msg)
+            toast.error('Cập nhật tỷ số thất bại', msg)
             setConfirmOpen(false)
         } finally {
             setSaving(false)
@@ -129,7 +171,7 @@ export default function ClashScoreModal({
     return (
         <>
             {/* ── Modal cập nhật Tử chiến (Ảnh 7) ── */}
-            <div className="fixed inset-0 z-50 flex items-center justify-center p-4 backdrop-blur-sm" style={{ background: 'var(--modal-overlay)' }}>
+            <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 backdrop-blur-sm" style={{ background: 'var(--modal-overlay)' }}>
                 <div
                     className="w-full max-w-2xl rounded-xl p-6 shadow-2xl max-h-[92vh] overflow-y-auto"
                     style={{
@@ -141,10 +183,10 @@ export default function ClashScoreModal({
                     <div className="flex items-center justify-between gap-3 mb-6 pb-3" style={{ borderBottom: '1px solid var(--border)' }}>
                         <div>
                             <h2 className="font-display font-bold text-2xl uppercase" style={{ color: 'var(--text-primary)' }}>
-                                Cập nhật trận đấu
+                                {customTitle || 'Cập nhật trận đấu'}
                             </h2>
                             <p className="text-xs mt-0.5" style={{ color: 'var(--text-muted)' }}>
-                                Trận {match.matchNumber} • BO{match.bestOf || 3} • {match.map}
+                                {customSubtitle || `${getMatchDisplayName(match)} • BO${match.bestOf || 3} • ${match.map}`}
                             </p>
                         </div>
 
@@ -245,13 +287,13 @@ export default function ClashScoreModal({
 
                         <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3 text-center font-display font-bold text-lg sm:text-xl">
                             <span className="text-right truncate" style={{ color: 'var(--text-primary)' }}>
-                                {match.teamA || 'Đội A'}
+                                {teamAName}
                             </span>
                             <span className="text-sm uppercase" style={{ color: 'var(--red)' }}>
                                 vs
                             </span>
                             <span className="text-left truncate" style={{ color: 'var(--text-primary)' }}>
-                                {match.teamB || 'Đội B'}
+                                {teamBName}
                             </span>
                         </div>
                     </div>
@@ -267,7 +309,7 @@ export default function ClashScoreModal({
                             {[
                                 {
                                     side: 'A',
-                                    label: match.teamA || 'Đội A',
+                                    label: teamAName,
                                     list: membersA,
                                     setter: setMembersA,
                                     draftName: newMemberA,
@@ -275,7 +317,7 @@ export default function ClashScoreModal({
                                 },
                                 {
                                     side: 'B',
-                                    label: match.teamB || 'Đội B',
+                                    label: teamBName,
                                     list: membersB,
                                     setter: setMembersB,
                                     draftName: newMemberB,
@@ -510,7 +552,7 @@ export default function ClashScoreModal({
                             Xác nhận cập nhật tỷ số?
                         </h3>
                         <p className="text-sm mb-6" style={{ color: 'var(--text-secondary)' }}>
-                            <strong>{match.teamA}</strong> ({scoreA}) — ({scoreB}) <strong>{match.teamB}</strong> sẽ được lưu và đồng bộ vào Bảng xếp hạng tổng.
+                            <strong>{teamAName}</strong> ({scoreA}) — ({scoreB}) <strong>{teamBName}</strong> sẽ được lưu và đồng bộ vào Bảng xếp hạng tổng.
                         </p>
                         <div className="flex items-center justify-center gap-3">
                             <button

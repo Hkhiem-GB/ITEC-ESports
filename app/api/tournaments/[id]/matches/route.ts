@@ -7,6 +7,7 @@ import { MatchModel } from '@/models/Match'
 import { requireRole } from '@/lib/auth-helpers'
 import { serializeMatch } from '@/lib/serializers'
 import { calculateSurvivalTeam } from '@/lib/scoring'
+import { normalizeOptionalTeamName } from '@/lib/match-utils'
 import { FREE_FIRE_MAPS } from '@/lib/constants'
 import type { FreeFireMap, MatchStatus, RosterTeam } from '@/lib/types'
 
@@ -35,6 +36,7 @@ export async function POST(
 
         const body = (await req.json()) as {
             matchNumber?: number
+            matchName?: string
             map?: FreeFireMap
             status?: MatchStatus
             playerCount?: number
@@ -46,16 +48,15 @@ export async function POST(
             membersB?: Array<{ name: string; kills?: number } | string>
         }
 
-        const map = body.map || 'Đảo Quân Sự'
-        if (!VALID_MAPS.has(map)) {
-            return NextResponse.json({ error: 'Map không hợp lệ.' }, { status: 400 })
-        }
-
-        const currentCount = await MatchModel.countDocuments({ tournamentId: id })
+        const latestMatch = await MatchModel.findOne({ tournamentId: id })
+            .sort({ matchNumber: -1 })
+            .select('matchNumber')
+            .lean()
         const matchNumber =
             body.matchNumber && body.matchNumber > 0
                 ? Math.trunc(body.matchNumber)
-                : currentCount + 1
+                : (latestMatch?.matchNumber ?? 0) + 1
+        const matchName = body.matchName?.trim() || `Trận ${matchNumber}`
 
         const status: MatchStatus = body.status || 'upcoming'
 
@@ -70,6 +71,11 @@ export async function POST(
         }
 
         if (tournament.mode === 'survival') {
+            const map = body.map || 'Đảo Quân Sự'
+            if (!VALID_MAPS.has(map)) {
+                return NextResponse.json({ error: 'Map không hợp lệ.' }, { status: 400 })
+            }
+
             const rawTeams = Array.isArray(body.teams) && body.teams.length > 0
                 ? body.teams
                 : tournament.roster
@@ -96,6 +102,7 @@ export async function POST(
             const created = await MatchModel.create({
                 tournamentId: id,
                 matchNumber,
+                matchName,
                 mode: 'survival',
                 map,
                 status,
@@ -110,14 +117,14 @@ export async function POST(
         }
 
         // Clash Squad / Liên Quân
-        const teamA = body.teamA?.trim()
-        const teamB = body.teamB?.trim()
-        if (!teamA || !teamB) {
-            return NextResponse.json(
-                { error: 'Vui lòng nhập đầy đủ tên Đội A và Đội B.' },
-                { status: 400 }
-            )
+        const bestOf = Math.max(1, Math.trunc(Number(body.bestOf) || 3))
+        const map: FreeFireMap = body.map || 'Đảo Quân Sự'
+        if (bestOf === 1 && !VALID_MAPS.has(map)) {
+            return NextResponse.json({ error: 'Map không hợp lệ.' }, { status: 400 })
         }
+
+        const teamA = normalizeOptionalTeamName(body.teamA)
+        const teamB = normalizeOptionalTeamName(body.teamB)
 
         const normalizeClashMembers = (
             raw: Array<{ name: string; kills?: number } | string> | undefined,
@@ -131,6 +138,7 @@ export async function POST(
                 )
                 .filter((m) => m.name)
             if (parsed.length > 0) return parsed
+            if (!fallbackTeamName) return []
             const rosterMatch = tournament.roster.find(
                 (t) => t.teamName.toLowerCase() === fallbackTeamName.toLowerCase()
             )
@@ -149,6 +157,7 @@ export async function POST(
             [teamB, membersB],
         ] as const) {
             if (
+                name &&
                 members.length > 0 &&
                 !tournament.roster.some((r) => r.teamName.toLowerCase() === name.toLowerCase())
             ) {
@@ -163,19 +172,37 @@ export async function POST(
             await tournament.save()
         }
 
+        // Với BO1: tạo sẵn Game 1 với bản đồ đã chọn; với BO > 1: tạo game chi tiết trong trang Chi tiết trận đấu
+        const initialGames =
+            bestOf === 1
+                ? [
+                      {
+                          gameNumber: 1,
+                          map,
+                          status,
+                          scoreA: 0,
+                          scoreB: 0,
+                          membersA,
+                          membersB,
+                      },
+                  ]
+                : []
+
         const created = await MatchModel.create({
             tournamentId: id,
             matchNumber,
+            matchName,
             mode: 'clash_squad',
             map,
             status,
-            bestOf: Math.max(1, Math.trunc(Number(body.bestOf) || 3)),
+            bestOf,
             teamA,
             teamB,
             scoreA: 0,
             scoreB: 0,
             membersA,
             membersB,
+            games: initialGames,
         })
 
         revalidatePath('/')

@@ -1,4 +1,5 @@
 import { MAP_IMAGE_LOOKUP } from '@/lib/constants'
+import { getClashTeamDisplayName, getMatchDisplayName } from '@/lib/match-utils'
 import { MatchStatusBadge } from './StatusBadge'
 import type { MatchDTO } from '@/lib/types'
 
@@ -19,6 +20,8 @@ export default function MatchCard({
     onEdit,
     onDelete,
 }: MatchCardProps) {
+    const matchName = getMatchDisplayName(match)
+
     if (match.mode === 'survival') {
         const mapImg = MAP_IMAGE_LOOKUP[match.map] || '/images/maps/dao-quan-su.jpg'
         const teamCount = match.teams?.length ?? 0
@@ -34,7 +37,7 @@ export default function MatchCard({
                 {/* Ảnh Map + Tag trạng thái (Ảnh 4) */}
                 <button
                     type="button"
-                    aria-label={`Xem bảng điểm Trận ${match.matchNumber}`}
+                    aria-label={`Xem bảng điểm ${matchName}`}
                     className="relative block aspect-[16/9] w-full overflow-hidden text-left cursor-pointer"
                     onClick={() => onViewDetails?.(match)}
                 >
@@ -53,9 +56,9 @@ export default function MatchCard({
                         <MatchStatusBadge status={match.status} />
                     </div>
                     <div className="absolute bottom-3 left-4 right-4 flex items-end justify-between">
-                        <div>
-                            <div className="font-display font-bold text-2xl text-white leading-none">
-                                Trận {match.matchNumber}
+                        <div className="min-w-0 pr-2">
+                            <div className="font-display font-bold text-2xl text-white leading-none truncate">
+                                {matchName}
                             </div>
                             <div className="text-xs text-zinc-300 mt-1">
                                 Map: {match.map}
@@ -132,6 +135,8 @@ export default function MatchCard({
     const bestOf = match.bestOf || 3
     const scoreA = match.scoreA ?? 0
     const scoreB = match.scoreB ?? 0
+    const games = match.games || []
+    const isMultiGame = bestOf > 1
 
     return (
         <article
@@ -141,29 +146,38 @@ export default function MatchCard({
                 border: '1px solid var(--card-border)',
             }}
         >
-            {/* Header: Best of + Tag trạng thái */}
+            {/* Header: Best of + Tên trận + Tag trạng thái */}
             <div className="px-4 pt-4 flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 min-w-0">
                     <span
-                        className="px-2.5 py-1 rounded text-xs font-display font-bold uppercase tracking-wider"
+                        className="px-2.5 py-1 rounded text-xs font-display font-bold uppercase tracking-wider shrink-0"
                         style={{
                             backgroundColor: 'var(--red-glow)',
                             color: 'var(--red)',
                             border: '1px solid var(--red)',
                         }}
                     >
-                        Best of {bestOf} (BO{bestOf})
+                        BO{bestOf}
                     </span>
-                    <span className="text-xs font-display font-semibold uppercase" style={{ color: 'var(--text-muted)' }}>
-                        Trận {match.matchNumber}
+                    <span
+                        className="text-xs font-display font-bold uppercase truncate"
+                        style={{ color: 'var(--text-primary)' }}
+                        title={matchName}
+                    >
+                        {matchName}
                     </span>
                 </div>
                 <MatchStatusBadge status={match.status} />
             </div>
 
-            {/* Score & Teams */}
-            <div className="px-4 py-6 text-center">
-                <div className="flex items-center justify-center gap-5 mb-4">
+            {/* Score & Teams (click to open match detail & games) */}
+            <button
+                type="button"
+                onClick={() => onViewDetails?.(match)}
+                aria-label={`Xem chi tiết ${matchName}`}
+                className="px-4 py-5 text-center w-full cursor-pointer transition-opacity hover:opacity-95"
+            >
+                <div className="flex items-center justify-center gap-5 mb-3">
                     <span
                         className="font-display font-bold text-5xl leading-none tabular-nums"
                         style={{ color: scoreA >= scoreB ? 'var(--text-primary)' : 'var(--text-muted)' }}
@@ -183,18 +197,36 @@ export default function MatchCard({
 
                 <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 text-sm sm:text-base font-display font-bold">
                     <span className="truncate text-right" style={{ color: 'var(--text-primary)' }}>
-                        {match.teamA || 'Đội A'}
+                        {getClashTeamDisplayName(match.teamA)}
                     </span>
                     <span className="text-xs uppercase px-1.5" style={{ color: 'var(--red)' }}>
                         vs
                     </span>
                     <span className="truncate text-left" style={{ color: 'var(--text-primary)' }}>
-                        {match.teamB || 'Đội B'}
+                        {getClashTeamDisplayName(match.teamB)}
                     </span>
                 </div>
-            </div>
 
-            {/* Bottom: Tên map + Actions */}
+                {games.length > 0 && (
+                    <div className="flex flex-wrap items-center justify-center gap-1.5 mt-3">
+                        {games.map((g) => (
+                            <span
+                                key={`pill-${g.gameNumber}`}
+                                className="px-2 py-0.5 rounded text-[10px] font-medium"
+                                style={{
+                                    background: 'var(--card-sub-surface)',
+                                    border: '1px solid var(--border)',
+                                    color: 'var(--text-secondary)',
+                                }}
+                            >
+                                G{g.gameNumber}: {g.map} ({g.scoreA}-{g.scoreB})
+                            </span>
+                        ))}
+                    </div>
+                )}
+            </button>
+
+            {/* Bottom: Map / Game summary + Actions */}
             <div
                 className="px-4 py-3 flex flex-wrap items-center justify-between gap-2"
                 style={{
@@ -202,21 +234,39 @@ export default function MatchCard({
                     borderTop: '1px solid var(--card-border)',
                 }}
             >
-                <span className="text-xs font-medium" style={{ color: 'var(--text-secondary)' }}>
-                    🗺️ Map: <strong style={{ color: 'var(--text-primary)' }}>{match.map}</strong>
-                </span>
+                <div className="flex items-center gap-3 min-w-0">
+                    <button
+                        type="button"
+                        onClick={() => onViewDetails?.(match)}
+                        className="text-xs font-display font-semibold uppercase tracking-wider cursor-pointer hover:underline shrink-0"
+                        style={{ color: 'var(--text-secondary)' }}
+                    >
+                        {isMultiGame ? `Game đấu (${games.length}/${bestOf}) →` : `🗺️ ${games[0]?.map || match.map}`}
+                    </button>
+                </div>
 
                 {canManage && (
                     <div className="flex items-center gap-1.5">
-                        {match.status !== 'upcoming' && (
+                        {isMultiGame ? (
                             <button
                                 type="button"
-                                onClick={() => onUpdateScore(match)}
+                                onClick={() => onViewDetails?.(match)}
                                 className="px-2.5 py-1 rounded text-xs font-display font-bold uppercase text-white cursor-pointer"
                                 style={{ backgroundColor: '#16A34A' }}
                             >
-                                Cập nhật
+                                Game đấu
                             </button>
+                        ) : (
+                            match.status !== 'upcoming' && (
+                                <button
+                                    type="button"
+                                    onClick={() => onUpdateScore(match)}
+                                    className="px-2.5 py-1 rounded text-xs font-display font-bold uppercase text-white cursor-pointer"
+                                    style={{ backgroundColor: '#16A34A' }}
+                                >
+                                    Cập nhật
+                                </button>
+                            )
                         )}
                         <button
                             type="button"

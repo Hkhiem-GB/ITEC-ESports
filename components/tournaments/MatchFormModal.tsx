@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { BEST_OF_OPTIONS, FREE_FIRE_MAPS } from '@/lib/constants'
 import { downloadSampleRosterExcel, parseTeamsExcel } from '@/lib/excel'
+import { getMatchDisplayName } from '@/lib/match-utils'
 import CustomSelect, { type SelectOption } from '@/components/ui/CustomSelect'
 import { useToast } from '@/components/ui/ToastProvider'
 import type {
@@ -25,7 +26,7 @@ interface MatchFormModalProps {
     currentMatchCount: number
     initial?: MatchDTO | null
     onClose: () => void
-    onSaved: () => void
+    onSaved: (savedMatch?: MatchDTO) => void
 }
 
 export default function MatchFormModal({
@@ -44,11 +45,11 @@ export default function MatchFormModal({
         ? MATCH_STATUS_OPTIONS.filter((opt) => opt.value === 'upcoming')
         : MATCH_STATUS_OPTIONS
 
-    const [matchNumber, setMatchNumber] = useState<number>(
-        initial?.matchNumber ?? currentMatchCount + 1
+    const [matchName, setMatchName] = useState<string>(
+        initial ? initial.matchName?.trim() || `Trận ${initial.matchNumber}` : ''
     )
     const [selectedMap, setSelectedMap] = useState<FreeFireMap>(
-        initial?.map ?? 'Đảo Quân Sự'
+        initial?.games?.[0]?.map ?? initial?.map ?? 'Đảo Quân Sự'
     )
     const [status, setStatus] = useState<MatchStatus>(
         isTournamentUpcoming ? 'upcoming' : (initial?.status ?? 'upcoming')
@@ -150,9 +151,13 @@ export default function MatchFormModal({
             .map((s) => s.trim())
             .filter(Boolean)
 
-    const findRosterMembers = (teamName: string) =>
-        tournament.roster.find((t) => t.teamName.toLowerCase() === teamName.trim().toLowerCase())
-            ?.members || []
+    const findRosterMembers = (teamName: string) => {
+        const clean = teamName.trim().toLowerCase()
+        if (!clean) return []
+        return (
+            tournament.roster.find((t) => t.teamName.toLowerCase() === clean)?.members || []
+        )
+    }
 
     const handleTeamNameChange = (side: 'A' | 'B', nextName: string) => {
         const matched = findRosterMembers(nextName)
@@ -171,8 +176,9 @@ export default function MatchFormModal({
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault()
-        if (matchNumber < 1) {
-            setError('Số thứ tự trận phải lớn hơn hoặc bằng 1.')
+        const cleanMatchName = matchName.trim()
+        if (!cleanMatchName) {
+            setError('Vui lòng nhập tên trận đấu.')
             return
         }
         if (isSurvival) {
@@ -191,10 +197,6 @@ export default function MatchFormModal({
                 seenTeams.add(key)
             }
         }
-        if (!isSurvival && (!teamA.trim() || !teamB.trim())) {
-            setError('Vui lòng nhập đầy đủ tên Đội A và Đội B.')
-            return
-        }
 
         setSaving(true)
         setError('')
@@ -212,7 +214,8 @@ export default function MatchFormModal({
 
             const payload = isSurvival
                 ? {
-                      matchNumber,
+                      ...(isEdit && initial ? { matchNumber: initial.matchNumber } : {}),
+                      matchName: cleanMatchName,
                       map: selectedMap,
                       status,
                       playerCount,
@@ -246,8 +249,9 @@ export default function MatchFormModal({
                             })),
                   }
                 : {
-                      matchNumber,
-                      map: selectedMap,
+                      ...(isEdit && initial ? { matchNumber: initial.matchNumber } : {}),
+                      matchName: cleanMatchName,
+                      ...(bestOf === 1 ? { map: selectedMap } : {}),
                       status,
                       bestOf,
                       teamA: teamA.trim(),
@@ -271,7 +275,7 @@ export default function MatchFormModal({
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(payload),
             })
-            const data = (await res.json()) as { error?: string }
+            const data = (await res.json()) as { match?: MatchDTO; error?: string }
             if (!res.ok) {
                 const msg = data.error || 'Không thể lưu trận đấu.'
                 setError(msg)
@@ -280,10 +284,12 @@ export default function MatchFormModal({
                 return
             }
             toast.success(
-                isEdit ? `Đã cập nhật Trận ${matchNumber}` : `Đã tạo Trận ${matchNumber}`,
-                `Map: ${selectedMap}`
+                isEdit ? `Đã cập nhật ${cleanMatchName}` : `Đã tạo ${cleanMatchName}`,
+                isSurvival || bestOf === 1
+                    ? `Map: ${selectedMap}`
+                    : `Thể thức BO${bestOf} — Tạo từng game đấu trong chi tiết trận`
             )
-            onSaved()
+            onSaved(data.match)
         } catch {
             setError('Lỗi kết nối máy chủ.')
             toast.error('Lỗi hệ thống', 'Không thể kết nối máy chủ.')
@@ -299,6 +305,38 @@ export default function MatchFormModal({
         color: 'var(--text-primary)',
     }
 
+    const renderMapSelector = (label: string) => (
+        <div>
+            <label className="block text-sm font-medium mb-2" style={{ color: 'var(--text-secondary)' }}>
+                {label}
+            </label>
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                {FREE_FIRE_MAPS.map((mapItem) => {
+                    const active = selectedMap === mapItem.name
+                    return (
+                        <button
+                            key={mapItem.name}
+                            type="button"
+                            onClick={() => setSelectedMap(mapItem.name)}
+                            className="rounded-lg overflow-hidden text-left transition-all cursor-pointer"
+                            style={{
+                                border: `2px solid ${active ? 'var(--red)' : 'var(--border)'}`,
+                                backgroundColor: active ? 'var(--red-glow)' : 'var(--bg-primary)',
+                            }}
+                        >
+                            <img src={mapItem.image} alt={mapItem.name} className="w-full h-16 object-cover" />
+                            <div className="p-2">
+                                <div className="font-display font-bold text-xs" style={{ color: 'var(--text-primary)' }}>
+                                    {mapItem.name}
+                                </div>
+                            </div>
+                        </button>
+                    )
+                })}
+            </div>
+        </div>
+    )
+
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 overflow-y-auto backdrop-blur-sm" style={{ background: 'var(--modal-overlay)' }}>
             <div
@@ -311,7 +349,7 @@ export default function MatchFormModal({
             >
                 <div className="flex items-center justify-between mb-5 pb-3" style={{ borderBottom: '1px solid var(--border)' }}>
                     <h2 className="font-display font-bold text-2xl uppercase" style={{ color: 'var(--text-primary)' }}>
-                        {isEdit ? `Chỉnh sửa Trận ${initial?.matchNumber}` : 'Tạo trận đấu mới'}
+                        {isEdit && initial ? `Chỉnh sửa ${getMatchDisplayName(initial)}` : 'Tạo trận đấu mới'}
                     </h2>
                     <button type="button" onClick={onClose} className="px-2.5 py-1 text-sm cursor-pointer" style={{ color: 'var(--text-secondary)' }}>
                         ✕
@@ -328,17 +366,17 @@ export default function MatchFormModal({
                 )}
 
                 <form onSubmit={handleSubmit} className="space-y-5">
-                    {/* STT Trận + Trạng thái */}
+                    {/* Tên trận đấu + Trạng thái */}
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div>
                             <label className="block text-sm font-medium mb-1.5" style={{ color: 'var(--text-secondary)' }}>
-                                Số thứ tự trận (tự động: {currentMatchCount + 1}) *
+                                Tên trận đấu *
                             </label>
                             <input
-                                type="number"
-                                min={1}
-                                value={matchNumber}
-                                onChange={(e) => setMatchNumber(Math.max(1, Number(e.target.value) || 1))}
+                                type="text"
+                                value={matchName}
+                                onChange={(e) => setMatchName(e.target.value)}
+                                placeholder={`VD: Trận ${currentMatchCount + 1}, Tứ kết 1, Chung kết...`}
                                 className={inputClass}
                                 style={inputStyle}
                                 required
@@ -363,39 +401,10 @@ export default function MatchFormModal({
                         </div>
                     </div>
 
-                    {/* Chọn 1 Map duy nhất */}
-                    <div>
-                        <label className="block text-sm font-medium mb-2" style={{ color: 'var(--text-secondary)' }}>
-                            Chọn bản đồ (chỉ chọn 1 map cho trận đấu) *
-                        </label>
-                        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
-                            {FREE_FIRE_MAPS.map((mapItem) => {
-                                const active = selectedMap === mapItem.name
-                                return (
-                                    <button
-                                        key={mapItem.name}
-                                        type="button"
-                                        onClick={() => setSelectedMap(mapItem.name)}
-                                        className="rounded-lg overflow-hidden text-left transition-all cursor-pointer"
-                                        style={{
-                                            border: `2px solid ${active ? 'var(--red)' : 'var(--border)'}`,
-                                            backgroundColor: active ? 'var(--red-glow)' : 'var(--bg-primary)',
-                                        }}
-                                    >
-                                        <img src={mapItem.image} alt={mapItem.name} className="w-full h-16 object-cover" />
-                                        <div className="p-2">
-                                            <div className="font-display font-bold text-xs" style={{ color: 'var(--text-primary)' }}>
-                                                {mapItem.name}
-                                            </div>
-                                        </div>
-                                    </button>
-                                )
-                            })}
-                        </div>
-                    </div>
-
                     {isSurvival ? (
                         <div className="space-y-4 pt-2" style={{ borderTop: '1px solid var(--border)' }}>
+                            {/* Chọn 1 Map duy nhất cho chế độ Sinh tồn */}
+                            {renderMapSelector('Chọn bản đồ (chỉ chọn 1 map cho trận đấu) *')}
                             <div>
                                 <label className="block text-sm font-medium mb-1.5" style={{ color: 'var(--text-secondary)' }}>
                                     Số lượng tuyển thủ
@@ -595,21 +604,38 @@ export default function MatchFormModal({
                                 </div>
                             </div>
 
+                            {bestOf === 1 ? (
+                                renderMapSelector('Chọn bản đồ (BO1) *')
+                            ) : (
+                                <div
+                                    className="rounded-lg px-3.5 py-2.5 text-xs leading-relaxed"
+                                    style={{
+                                        backgroundColor: 'var(--bg-primary)',
+                                        border: '1px solid var(--border)',
+                                        color: 'var(--text-secondary)',
+                                    }}
+                                >
+                                    🗺️ Với thể thức <strong style={{ color: 'var(--text-primary)' }}>BO{bestOf}</strong>, các game đấu sẽ thi đấu trên tối đa {bestOf} bản đồ khác nhau.{' '}
+                                    {isEdit
+                                        ? 'Bạn có thể tạo hoặc chỉnh sửa map từng game trong mục Chi tiết trận đấu.'
+                                        : 'Sau khi tạo trận đấu, hệ thống sẽ chuyển vào Chi tiết trận đấu để bạn tạo từng game và chọn map riêng.'}
+                                </div>
+                            )}
+
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                 <div className="space-y-2.5">
                                     <div>
                                         <label className="block text-sm font-medium mb-1.5" style={{ color: 'var(--text-secondary)' }}>
-                                            Tên Đội A *
+                                            Tên Đội A
                                         </label>
                                         <input
                                             type="text"
                                             value={teamA}
                                             onChange={(e) => handleTeamNameChange('A', e.target.value)}
-                                            placeholder="VD: ITEC Alpha"
+                                            placeholder="VD: Alpha"
                                             list="tournament-roster-teams"
                                             className={inputClass}
                                             style={inputStyle}
-                                            required
                                         />
                                     </div>
                                     <div>
@@ -659,17 +685,16 @@ export default function MatchFormModal({
                                 <div className="space-y-2.5">
                                     <div>
                                         <label className="block text-sm font-medium mb-1.5" style={{ color: 'var(--text-secondary)' }}>
-                                            Tên Đội B *
+                                            Tên Đội B
                                         </label>
                                         <input
                                             type="text"
                                             value={teamB}
                                             onChange={(e) => handleTeamNameChange('B', e.target.value)}
-                                            placeholder="VD: ITEC Phoenix"
+                                            placeholder="VD: Phoenix"
                                             list="tournament-roster-teams"
                                             className={inputClass}
                                             style={inputStyle}
-                                            required
                                         />
                                     </div>
                                     <div>

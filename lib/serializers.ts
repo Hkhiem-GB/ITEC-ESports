@@ -44,6 +44,7 @@ export function serializeMatch(doc: IMatch): MatchDTO {
         _id: doc._id.toString(),
         tournamentId: doc.tournamentId.toString(),
         matchNumber: doc.matchNumber,
+        matchName: doc.matchName || '',
         mode: doc.mode,
         map: doc.map,
         status: doc.status,
@@ -71,6 +72,21 @@ export function serializeMatch(doc: IMatch): MatchDTO {
         membersB: (doc.membersB || []).map((m) => ({
             name: m.name,
             kills: m.kills ?? 0,
+        })),
+        games: (doc.games || []).map((g, idx) => ({
+            gameNumber: g.gameNumber ?? idx + 1,
+            map: g.map,
+            status: g.status ?? 'upcoming',
+            scoreA: g.scoreA ?? 0,
+            scoreB: g.scoreB ?? 0,
+            membersA: (g.membersA || []).map((m) => ({
+                name: m.name,
+                kills: m.kills ?? 0,
+            })),
+            membersB: (g.membersB || []).map((m) => ({
+                name: m.name,
+                kills: m.kills ?? 0,
+            })),
         })),
         createdAt: doc.createdAt ? new Date(doc.createdAt).toISOString() : undefined,
         updatedAt: doc.updatedAt ? new Date(doc.updatedAt).toISOString() : undefined,

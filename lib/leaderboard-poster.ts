@@ -1,5 +1,6 @@
 import { GAME_LOGO_LOOKUP, MAP_IMAGE_LOOKUP } from './constants'
 import { calculateSurvivalTeam } from './scoring'
+import { getMatchDisplayName } from './match-utils'
 import type {
     ClashLeaderboardRow,
     MatchDTO,
@@ -567,7 +568,11 @@ export async function downloadMatchLeaderboardPoster(params: {
     headlineGrad.addColorStop(1, '#F59E0B')
     ctx.fillStyle = headlineGrad
     ctx.font = `700 54px ${DISPLAY_FONT}`
-    ctx.fillText(`BẢNG XẾP HẠNG TRẬN ${match.matchNumber}`, W / 2, 74)
+    ctx.fillText(
+        fitText(ctx, `BẢNG XẾP HẠNG ${getMatchDisplayName(match).toUpperCase()}`, W - 120),
+        W / 2,
+        74
+    )
 
     // Sub-ribbon
     roundRectPath(ctx, W / 2 - 250, 86, 500, 30, 6)
@@ -759,5 +764,6 @@ export async function downloadMatchLeaderboardPoster(params: {
     })
 
     const fileSlug = slugifyFilePart(tournament.title) || 'giai-dau'
-    return triggerCanvasDownload(canvas, `bxh-tran-${match.matchNumber}-${fileSlug}.png`)
+    const matchSlug = slugifyFilePart(getMatchDisplayName(match)) || `tran-${match.matchNumber}`
+    return triggerCanvasDownload(canvas, `bxh-${matchSlug}-${fileSlug}.png`)
 }

@@ -66,10 +66,21 @@ export interface SurvivalTeamScore {
     members: SurvivalMemberScore[]
 }
 
+export interface ClashGame {
+    gameNumber: number
+    map: FreeFireMap
+    status: MatchStatus
+    scoreA: number
+    scoreB: number
+    membersA?: SurvivalMemberScore[]
+    membersB?: SurvivalMemberScore[]
+}
+
 export interface MatchDTO {
     _id: string
     tournamentId: string
     matchNumber: number
+    matchName?: string
     mode: TournamentMode
     map: FreeFireMap
     status: MatchStatus
@@ -84,6 +95,7 @@ export interface MatchDTO {
     scoreB?: number
     membersA?: SurvivalMemberScore[]
     membersB?: SurvivalMemberScore[]
+    games?: ClashGame[]
     createdAt?: string
     updatedAt?: string
 }

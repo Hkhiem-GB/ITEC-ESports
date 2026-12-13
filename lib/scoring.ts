@@ -150,7 +150,7 @@ export function computeClashLeaderboard(matches: MatchDTO[]): ClashLeaderboardRo
         if (match.mode !== 'clash_squad') continue
         const teamAName = match.teamA?.trim()
         const teamBName = match.teamB?.trim()
-        if (!teamAName || !teamBName) continue
+        if (!teamAName || !teamBName || teamAName === '-' || teamBName === '-') continue
 
         const a = ensureTeam(teamAName)
         const b = ensureTeam(teamBName)
@@ -263,10 +263,10 @@ export function computeMvpLeaderboard(matches: MatchDTO[]): MvpLeaderboardRow[] 
                 membersB.some((m) => (m.kills || 0) > 0)
 
             for (const m of membersA) {
-                recordPlayer(m.name, match.teamA || 'Đội A', m.kills, hasScored)
+                recordPlayer(m.name, match.teamA?.trim() || '-', m.kills, hasScored)
             }
             for (const m of membersB) {
-                recordPlayer(m.name, match.teamB || 'Đội B', m.kills, hasScored)
+                recordPlayer(m.name, match.teamB?.trim() || '-', m.kills, hasScored)
             }
         }
     }

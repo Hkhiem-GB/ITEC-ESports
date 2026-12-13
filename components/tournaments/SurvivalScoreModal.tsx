@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { calculateSurvivalTeam, getPlacementPoints } from '@/lib/scoring'
+import { getMatchDisplayName } from '@/lib/match-utils'
 import CustomSelect, { type SelectOption } from '@/components/ui/CustomSelect'
 import { useToast } from '@/components/ui/ToastProvider'
 import type { MatchDTO, MatchStatus, SurvivalTeamScore } from '@/lib/types'
@@ -90,7 +91,7 @@ export default function SurvivalScoreModal({
                 return
             }
             setConfirmOpen(false)
-            toast.success('Đã cập nhật điểm trận đấu', `Trận ${match.matchNumber} đã đồng bộ vào BXH tổng.`)
+            toast.success('Đã cập nhật điểm trận đấu', `${getMatchDisplayName(match)} đã đồng bộ vào BXH tổng.`)
             onUpdated()
         } catch {
             setError('Lỗi kết nối máy chủ.')
@@ -137,7 +138,7 @@ export default function SurvivalScoreModal({
                     <div className="flex flex-wrap items-center justify-between gap-3 mb-5 pb-3" style={{ borderBottom: '1px solid var(--border)' }}>
                         <div>
                             <h2 className="font-display font-bold text-2xl uppercase" style={{ color: 'var(--text-primary)' }}>
-                                {readOnly ? `Bảng điểm Trận ${match.matchNumber}` : `Cập nhật trận đấu — Trận ${match.matchNumber}`}
+                                {readOnly ? `Bảng điểm ${getMatchDisplayName(match)}` : `Cập nhật trận đấu — ${getMatchDisplayName(match)}`}
                             </h2>
                             <p className="text-xs mt-0.5" style={{ color: 'var(--text-muted)' }}>
                                 Map: {match.map} • {readOnly ? 'Chế độ Sinh tồn' : 'Nhấn vào từng team để nhập thứ hạng & số kill'}

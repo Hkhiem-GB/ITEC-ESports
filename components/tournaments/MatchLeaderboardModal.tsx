@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { calculateSurvivalTeam } from '@/lib/scoring'
+import { getMatchDisplayName } from '@/lib/match-utils'
 import { downloadMatchLeaderboardPoster } from '@/lib/leaderboard-poster'
 import { useToast } from '@/components/ui/ToastProvider'
 import { MatchStatusBadge } from './StatusBadge'
@@ -43,6 +44,8 @@ export default function MatchLeaderboardModal({
             return a.teamName.localeCompare(b.teamName, 'vi')
         })
 
+    const matchName = getMatchDisplayName(match)
+
     return (
         <div
             className="fixed inset-0 z-50 flex items-center justify-center p-4 overflow-y-auto backdrop-blur-sm"
@@ -69,7 +72,7 @@ export default function MatchLeaderboardModal({
                                 className="font-display font-bold text-2xl uppercase"
                                 style={{ color: 'var(--text-primary)' }}
                             >
-                                Bảng xếp hạng <span style={{ color: 'var(--red)' }}>Trận {match.matchNumber}</span>
+                                Bảng xếp hạng <span style={{ color: 'var(--red)' }}>{matchName}</span>
                             </h2>
                             <MatchStatusBadge status={match.status} />
                         </div>
@@ -89,7 +92,7 @@ export default function MatchLeaderboardModal({
                                     const ok = await downloadMatchLeaderboardPoster({ tournament, match })
                                     setExporting(false)
                                     if (ok) {
-                                        toast.success('Đã tải ảnh BXH trận', `Trận ${match.matchNumber} — ${match.map}`)
+                                        toast.success('Đã tải ảnh BXH trận', `${matchName} — ${match.map}`)
                                     } else {
                                         toast.error('Không thể xuất ảnh BXH trận')
                                     }

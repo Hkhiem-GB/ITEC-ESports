@@ -7,8 +7,13 @@ import { TournamentModel } from '@/models/Tournament'
 import { requireRole } from '@/lib/auth-helpers'
 import { serializeMatch } from '@/lib/serializers'
 import { calculateSurvivalTeam } from '@/lib/scoring'
+import {
+    aggregateClashGameMembers,
+    computeClashSeriesScore,
+    normalizeOptionalTeamName,
+} from '@/lib/match-utils'
 import { FREE_FIRE_MAPS } from '@/lib/constants'
-import type { FreeFireMap, MatchStatus, SurvivalTeamScore } from '@/lib/types'
+import type { ClashGame, FreeFireMap, MatchStatus, SurvivalTeamScore } from '@/lib/types'
 
 const VALID_MAPS = new Set<string>(FREE_FIRE_MAPS.map((m) => m.name))
 
@@ -35,6 +40,7 @@ export async function PATCH(
 
         const body = (await req.json()) as {
             matchNumber?: number
+            matchName?: string
             map?: FreeFireMap
             status?: MatchStatus
             playerCount?: number
@@ -49,6 +55,15 @@ export async function PATCH(
             scoreB?: number
             membersA?: Array<{ name: string; kills?: number } | string>
             membersB?: Array<{ name: string; kills?: number } | string>
+            games?: Array<{
+                gameNumber?: number
+                map: FreeFireMap
+                status?: MatchStatus
+                scoreA?: number
+                scoreB?: number
+                membersA?: Array<{ name: string; kills?: number } | string>
+                membersB?: Array<{ name: string; kills?: number } | string>
+            }>
         }
 
         const nextStatus = body.status ?? match.status
@@ -68,11 +83,23 @@ export async function PATCH(
             Array.isArray(raw) &&
             raw.some((m) => typeof m !== 'string' && Number(m.kills) > 0)
 
+        const hasGameScoreOrNonUpcoming =
+            Array.isArray(body.games) &&
+            body.games.some(
+                (g) =>
+                    (g.status && g.status !== 'upcoming') ||
+                    Number(g.scoreA) > 0 ||
+                    Number(g.scoreB) > 0 ||
+                    hasClashMemberKill(g.membersA) ||
+                    hasClashMemberKill(g.membersB)
+            )
+
         const isScoreUpdateRequest =
             body.scoreA !== undefined ||
             body.scoreB !== undefined ||
             hasClashMemberKill(body.membersA) ||
             hasClashMemberKill(body.membersB) ||
+            hasGameScoreOrNonUpcoming ||
             (match.mode === 'survival' &&
                 Array.isArray(body.teams) &&
                 body.teams.some(
@@ -92,6 +119,9 @@ export async function PATCH(
 
         if (body.matchNumber !== undefined && body.matchNumber > 0) {
             match.matchNumber = Math.trunc(body.matchNumber)
+        }
+        if (body.matchName !== undefined) {
+            match.matchName = body.matchName.trim() || `Trận ${match.matchNumber}`
         }
         if (body.map !== undefined) {
             if (!VALID_MAPS.has(body.map)) {
@@ -141,8 +171,8 @@ export async function PATCH(
             if (body.bestOf !== undefined && body.bestOf > 0) {
                 match.bestOf = Math.trunc(body.bestOf)
             }
-            if (body.teamA !== undefined) match.teamA = body.teamA.trim()
-            if (body.teamB !== undefined) match.teamB = body.teamB.trim()
+            if (body.teamA !== undefined) match.teamA = normalizeOptionalTeamName(body.teamA)
+            if (body.teamB !== undefined) match.teamB = normalizeOptionalTeamName(body.teamB)
             if (body.scoreA !== undefined) {
                 match.scoreA = Math.max(0, Math.trunc(Number(body.scoreA) || 0))
             }
@@ -169,6 +199,110 @@ export async function PATCH(
             if (Array.isArray(body.membersB)) {
                 match.membersB = parseClashMembers(body.membersB)
                 match.markModified('membersB')
+            }
+
+            // Đồng bộ map cho Game 1 khi sửa trực tiếp trận BO1
+            if (
+                body.map !== undefined &&
+                !Array.isArray(body.games) &&
+                (match.bestOf ?? 1) === 1 &&
+                Array.isArray(match.games) &&
+                match.games.length === 1
+            ) {
+                match.games[0].map = body.map
+                match.markModified('games')
+            }
+
+            if (Array.isArray(body.games)) {
+                const maxBestOf = match.bestOf ?? 3
+                if (body.games.length > maxBestOf) {
+                    return NextResponse.json(
+                        {
+                            error: `Số lượng game đấu (${body.games.length}) vượt quá thể thức BO${maxBestOf}.`,
+                        },
+                        { status: 400 }
+                    )
+                }
+
+                const seenMaps = new Set<string>()
+                const enforceDistinctMaps = body.games.length <= FREE_FIRE_MAPS.length
+                const normalizedGames: ClashGame[] = []
+
+                for (let idx = 0; idx < body.games.length; idx++) {
+                    const g = body.games[idx]
+                    if (!VALID_MAPS.has(g.map)) {
+                        return NextResponse.json(
+                            { error: `Bản đồ ở Game ${idx + 1} không hợp lệ.` },
+                            { status: 400 }
+                        )
+                    }
+                    if (enforceDistinctMaps && seenMaps.has(g.map)) {
+                        return NextResponse.json(
+                            {
+                                error: `Bản đồ "${g.map}" bị trùng. Mỗi game trong trận đấu nên thi đấu ở một bản đồ khác nhau.`,
+                            },
+                            { status: 400 }
+                        )
+                    }
+                    seenMaps.add(g.map)
+
+                    const gameStatus: MatchStatus = g.status || 'upcoming'
+                    if (parentTournament?.status === 'upcoming' && gameStatus !== 'upcoming') {
+                        return NextResponse.json(
+                            {
+                                error:
+                                    'Giải đấu đang ở trạng thái "Sắp diễn ra", game đấu chỉ có thể ở trạng thái "Sắp diễn ra".',
+                            },
+                            { status: 400 }
+                        )
+                    }
+
+                    const gMembersA = Array.isArray(g.membersA)
+                        ? parseClashMembers(g.membersA)
+                        : (match.membersA || []).map((m) => ({ name: m.name, kills: 0 }))
+                    const gMembersB = Array.isArray(g.membersB)
+                        ? parseClashMembers(g.membersB)
+                        : (match.membersB || []).map((m) => ({ name: m.name, kills: 0 }))
+
+                    normalizedGames.push({
+                        gameNumber: idx + 1,
+                        map: g.map,
+                        status: gameStatus,
+                        scoreA: Math.max(0, Math.trunc(Number(g.scoreA) || 0)),
+                        scoreB: Math.max(0, Math.trunc(Number(g.scoreB) || 0)),
+                        membersA: gMembersA,
+                        membersB: gMembersB,
+                    })
+                }
+
+                match.games = normalizedGames
+                match.markModified('games')
+
+                if (normalizedGames.length > 0) {
+                    match.map = normalizedGames[0].map
+                    const series = computeClashSeriesScore(normalizedGames)
+                    match.scoreA = series.scoreA
+                    match.scoreB = series.scoreB
+                    match.membersA = aggregateClashGameMembers(
+                        normalizedGames,
+                        'A',
+                        match.membersA || []
+                    )
+                    match.membersB = aggregateClashGameMembers(
+                        normalizedGames,
+                        'B',
+                        match.membersB || []
+                    )
+                    match.markModified('membersA')
+                    match.markModified('membersB')
+                } else {
+                    match.scoreA = 0
+                    match.scoreB = 0
+                    match.membersA = (match.membersA || []).map((m) => ({ name: m.name, kills: 0 }))
+                    match.membersB = (match.membersB || []).map((m) => ({ name: m.name, kills: 0 }))
+                    match.markModified('membersA')
+                    match.markModified('membersB')
+                }
             }
         }
 

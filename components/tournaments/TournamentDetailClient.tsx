@@ -13,8 +13,10 @@ import TournamentFormModal from './TournamentFormModal'
 import RosterModal from './RosterModal'
 import SurvivalScoreModal from './SurvivalScoreModal'
 import ClashScoreModal from './ClashScoreModal'
+import ClashMatchDetailModal from './ClashMatchDetailModal'
 import MatchLeaderboardModal from './MatchLeaderboardModal'
 import LeaderboardTable from './LeaderboardTable'
+import { getMatchDisplayName } from '@/lib/match-utils'
 import { notifyRealtimeUpdate, useRealtimeSync } from '@/hooks/useRealtimeSync'
 import { downloadTotalLeaderboardPoster } from '@/lib/leaderboard-poster'
 import { useToast } from '@/components/ui/ToastProvider'
@@ -115,7 +117,7 @@ export default function TournamentDetailClient({
         try {
             const res = await fetch(`/api/matches/${deletingMatch._id}`, { method: 'DELETE' })
             if (res.ok) {
-                toast.success(`Đã xóa Trận ${deletingMatch.matchNumber}`)
+                toast.success(`Đã xóa ${getMatchDisplayName(deletingMatch)}`)
                 setDeletingMatch(null)
                 refreshAll()
             } else {
@@ -425,6 +427,13 @@ export default function TournamentDetailClient({
                                     canManage={canManage}
                                     onViewDetails={(m) => setViewingMatch(m)}
                                     onUpdateScore={(m) => {
+                                        if (
+                                            m.mode === 'clash_squad' &&
+                                            ((m.bestOf ?? 1) > 1 || (m.games?.length ?? 0) > 0)
+                                        ) {
+                                            setViewingMatch(m)
+                                            return
+                                        }
                                         if (m.status === 'upcoming') return
                                         setScoringMatch(m)
                                     }}
@@ -574,9 +583,19 @@ export default function TournamentDetailClient({
                     tournament={tournament}
                     currentMatchCount={matches.length}
                     onClose={() => setCreateMatchOpen(false)}
-                    onSaved={() => {
+                    onSaved={(savedMatch) => {
                         setCreateMatchOpen(false)
+                        if (savedMatch) {
+                            setMatches((prev) => [...prev, savedMatch])
+                        }
                         refreshAll()
+                        if (
+                            savedMatch &&
+                            savedMatch.mode === 'clash_squad' &&
+                            (savedMatch.bestOf ?? 1) > 1
+                        ) {
+                            setViewingMatch(savedMatch)
+                        }
                     }}
                 />
             )}
@@ -630,6 +649,27 @@ export default function TournamentDetailClient({
                 />
             )}
 
+            {viewingMatch && viewingMatch.mode === 'clash_squad' && (
+                <ClashMatchDetailModal
+                    open={Boolean(viewingMatch)}
+                    tournament={tournament}
+                    match={matches.find((m) => m._id === viewingMatch._id) ?? viewingMatch}
+                    canManage={canManage}
+                    onClose={() => setViewingMatch(null)}
+                    onUpdated={(updatedMatch) => {
+                        if (updatedMatch) {
+                            setMatches((prev) =>
+                                prev.map((m) =>
+                                    m._id === updatedMatch._id ? updatedMatch : m
+                                )
+                            )
+                            setViewingMatch(updatedMatch)
+                        }
+                        refreshAll()
+                    }}
+                />
+            )}
+
             {/* Confirm delete match */}
             {deletingMatch && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center p-4 backdrop-blur-sm" style={{ background: 'var(--modal-overlay)' }}>
@@ -642,7 +682,7 @@ export default function TournamentDetailClient({
                         }}
                     >
                         <h3 className="font-display font-bold text-xl mb-2" style={{ color: 'var(--text-primary)' }}>
-                            Xóa Trận {deletingMatch.matchNumber}?
+                            Xóa {getMatchDisplayName(deletingMatch)}?
                         </h3>
                         <p className="text-sm mb-6" style={{ color: 'var(--text-secondary)' }}>
                             Hành động này sẽ xóa trận đấu và cập nhật lại Bảng xếp hạng tổng.
